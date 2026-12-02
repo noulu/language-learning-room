@@ -197,7 +197,7 @@ a { color: var(--green); }
 #recent-controls { flex-wrap: wrap; gap: .5rem 1.2rem; }
 .word-answer-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 24px; width: 100%; text-align: start; }
 .word-answer-layout > .answer { width: 100%; min-width: 0; }
-#practice-grammar { margin-top: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--white); }
+.practice-grammar { min-width: 0; width: 100%; }
 .verb-tables { width: 100%; min-width: 0; text-align: start; }
 .verb-tables > h3 { margin: 0 0 8px; font-size: 14px; }
 .verb-tables > p { margin: 0 0 8px; color: var(--muted); font-size: 12px; }
@@ -308,3 +308,40 @@ button { transition: background .15s, opacity .12s; }
 @media (prefers-reduced-motion: reduce) { .practice-ghost { display: none; } button { transition: none; } }
 
 .word-cue-slot .word-link { display: block; width: 100%; }
+
+/* Reuse the answer area for grammar and let longer cards retain their reading scroll. */
+.word-answer-layout.with-grammar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 16px; }
+.word-answer-support { display: grid; align-content: start; gap: 8px; min-width: 0; }
+.word-answer-support > .answer { border-top: 0; padding-top: 0; }
+.with-grammar .word-example { min-height: 0; padding: 8px 12px; }
+.with-grammar .word-example h3 { margin-bottom: 4px; }
+.with-grammar .example-sentence { margin-bottom: 5px; font-size: 18px; line-height: 1.5; }
+.with-grammar .example-translation { margin: 3px 0; font-size: 14px; line-height: 1.45; }
+.with-grammar .example-support { margin-top: 6px; padding-top: 5px; }
+.with-grammar .example-note { margin-block: 4px; }
+.with-grammar #word-example-audio-status:empty { display: none; }
+.with-grammar .helper-translations { gap: 8px; }
+.with-grammar .helper-translation { padding-top: 5px; }
+.with-grammar .helper-translation:first-child { padding-top: 0; }
+.word-answer-layout.with-grammar .helper-translation .answer-text { font-size: 17px; line-height: 1.45; }
+.practice-grammar .verb-tables > h3 { margin-bottom: 5px; }
+.practice-grammar .verb-table-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 152px), 1fr)); gap: 7px; }
+.practice-grammar .verb-table-list:has(> :only-child) { max-width: 500px; }
+.practice-grammar .verb-cells > li { padding: 2px 5px; }
+.practice-grammar figcaption { margin-bottom: 3px; }
+.practice-grammar .verb-cells strong { font-size: 14px; line-height: 1.26; }
+.practice-grammar .verb-source { margin-top: 5px; font-size: 11px; }
+@media (min-width: 1000px) {
+  .practice.word-practice { height: clamp(400px, calc(100svh - 120px), 760px); padding-block: 14px; gap: 12px; grid-template-rows: 26px minmax(0, 1fr) 56px; }
+  .word-practice .rating { padding: 8px 12px; }
+  .word-answer-layout.with-grammar { grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); }
+  .word-answer-layout.with-grammar:has(.verb-table:nth-child(4)) { grid-template-columns: minmax(200px, .65fr) minmax(0, 1.75fr); }
+  .practice-grammar:has(.verb-table:nth-child(4)) .verb-table-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr)); }
+}
+@media (max-width: 650px) {
+  .practice.word-practice { height: clamp(400px, calc(100svh - 112px), 732px); }
+  .word-answer-layout.with-grammar { grid-template-columns: minmax(0, 1fr); }
+  .with-grammar > .practice-grammar { grid-row: 1; }
+  .practice-grammar .verb-table-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 5px; }
+  .word-practice .practice-question > .word-cue-slot { min-height: 72px; }
+}

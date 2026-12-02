@@ -299,9 +299,6 @@ function renderPractice() {
   const item = task();
   const wordStage = item && Number(item.practiceStage || item.stage || state.selectedStage) <= 2;
   const grammar = wordStage && revealed ? verbTableMarkup(item,state.selectedLanguage,uiLanguage) : '';
-  const grammarRegion = $('#practice-grammar');
-  grammarRegion.innerHTML = grammar;
-  grammarRegion.hidden = !grammar;
   $('#practice').classList.toggle('revealed-practice',Boolean(item && revealed));
   $('#practice').classList.toggle('word-practice',Boolean(wordStage));
   const previousScroll = $('#practice').dataset.taskId === item?.id ? $('#practice .card-center')?.scrollTop || 0 : 0;
@@ -361,7 +358,13 @@ function renderPractice() {
     center = `${translatedMarkup(item.prompts || (typeof item.prompt === 'object' ? item.prompt : { [prompt.language]: prompt.text }), 'prompts')}<div class="output-response"><label class="sr-only" for="response">${esc(t('response'))}</label><textarea id="response" maxlength="10000" placeholder="${esc(t('responsePlaceholder'))}" lang="${esc(state.selectedLanguage)}" dir="${direction}">${esc(responseText)}</textarea><div class="output-tools"><button type="button" id="record" ${recordSaving ? 'disabled' : ''}>${esc(recorder?.state === 'recording' ? t('stop') : t('record'))}</button><button type="button" id="finish-writing">${esc(t('finish'))}</button><span id="recording-state" class="recording-state ${recorder?.state === 'recording' ? 'active' : ''}" role="status">${esc(recordStatus)}</span></div>${recordedURL || recordServerURL ? `<audio id="recorded-audio" class="recorded-audio" src="${esc(recordedURL || recordServerURL)}" controls></audio>` : ''}</div><span class="panel-note">${esc(t('noModel'))}</span>`;
     if (revealed) answer = `<div class="answer"><div class="answer-label">${esc(t('reference'))}</div>${targetWithHanja((item.references || []).map(reference => `<p class="answer-text" lang="${esc(state.selectedLanguage)}" dir="${direction}">${targetMarkup(typeof reference === 'string' ? reference : reference.text || '')}</p>`).join('') || `<p class="missing">${esc(t('unavailable'))}</p>`)}<span class="panel-note">${esc(t('comparison'))}</span></div>`;
   }
-  if(revealed&&stage<=2){center+=mnemonicMarkup(item,state.selectedLanguage,uiLanguage);answer=`<div class="word-answer-layout">${answer}<aside id="word-example" class="word-example" aria-label="${esc(uiLanguage==='zh'?'这个词怎么用':'Word usage example')}">${wordExampleMarkup()}</aside></div>`;}
+  if (revealed && stage <= 2) {
+    center += mnemonicMarkup(item,state.selectedLanguage,uiLanguage);
+    const example = `<aside id="word-example" class="word-example" aria-label="${esc(uiLanguage==='zh'?'这个词怎么用':'Word usage example')}">${wordExampleMarkup()}</aside>`;
+    answer = grammar
+      ? `<div class="word-answer-layout with-grammar"><div class="word-answer-support">${answer}${example}</div><div id="practice-grammar" class="practice-grammar">${grammar}</div></div>`
+      : `<div class="word-answer-layout">${answer}${example}</div>`;
+  }
   center=`<section class="practice-question">${center}</section>`;
   const dailyWords = session?.progress?.newVocabulary;
   const wordType = uiLanguage === 'zh' ? (item.isReview ? '到期复习' : '首次练习') : (item.isReview ? 'Due review' : 'First practice');
