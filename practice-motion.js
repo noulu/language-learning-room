@@ -89,16 +89,12 @@ export function renderPracticeMarkup(root, markup, key, revealed, scope) {
     fade(root.querySelector('.card-center'), .86, 1, 105);
     fade(root.querySelector('.actions'), .86, 1, 105);
   } else if (changingAnswer && revealed) {
-    root.querySelectorAll('.answer, .word-example, .word-mnemonic, .mnemonic-pending').forEach(node => fade(node, .3, 1, 160));
+    root.querySelectorAll('.answer, .word-example, .word-mnemonic').forEach(node => fade(node, .3, 1, 160));
     fade(root.querySelector('.ratings'), .7, 1, 160);
   }
 }
-export function renderExampleMarkup(element, markup) {
-  if (!element) return;
-  // An arriving example must not interrupt the meaning's ongoing fade.
-  const ghost = ghosts.get('example');
-  if (ghost) { for (const animation of ghost.getAnimations()) animation.cancel(); ghost.remove(); ghosts.delete('example'); }
-  for (const animation of element.getAnimations()) { animation.cancel(); running.delete(animation); }
-  const outgoing = snapshot(element);
-  element.innerHTML = markup; retire(outgoing, 'example', .5); fade(element, .45, 1, 160);
+export function renderExampleMarkup(container, markup) {
+  if (!container || !markup) return;
+  container.insertAdjacentHTML('beforeend', markup);
+  fade(container.lastElementChild, .45, 1, 160);
 }

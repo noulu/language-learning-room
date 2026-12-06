@@ -206,17 +206,16 @@ function reviewSupportMarkup(item){
 }
 
 function wordExampleMarkup(){
-  const zh=uiLanguage==='zh',heading=`<h3>${zh?'这个词怎么用':'See this word in use'}</h3>`;
-  if(exampleState.key!==itemKey()||exampleState.status==='loading'||exampleState.status==='idle')return heading+`<p class="panel-note">${zh?'正在查找简短例句…':'Finding a short example…'}</p>`;
-  const example=exampleState.example;
-  if(!example)return heading+`<p class="panel-note">${zh?'暂时没有足够简单的例句，先记住这个词即可。':'No sufficiently simple example is available yet.'}</p>`;
+  const example=exampleState.key===itemKey()&&exampleState.example;
+  if(!example?.sentence?.text?.trim())return '';
+  const zh=uiLanguage==='zh',heading=zh?'这个词怎么用':'See this word in use';
   const text=reviewSentenceParts(example.sentence.text,[example.target],state.selectedLanguage).map(part=>part.reviewTarget?`<button type="button" class="review-target-highlight" data-entry="${esc(part.entryId)}">${esc(part.text)}</button>`:esc(part.text)).join('');
-  const translations=taskHelpers().map(id=>`<p class="example-translation" lang="${esc(id)}"><span>${esc(languageNames[id]??id)}${example.helperTranslationProvenance?.[id]?.quality?.includes('machine')?(zh?' · 机器翻译':' · Machine translation'):''}</span> ${esc(example.sentence.meanings[id]??'')}</p>`).join('');
+  const translations=taskHelpers().filter(id=>example.sentence.meanings[id]?.trim()).map(id=>`<p class="example-translation" lang="${esc(id)}"><span>${esc(languageNames[id]??id)}${example.helperTranslationProvenance?.[id]?.quality?.includes('machine')?(zh?' · 机器翻译':' · Machine translation'):''}</span> ${esc(example.sentence.meanings[id]??'')}</p>`).join('');
   const support=example.supportWords.length?`<div class="example-support"><span>${zh?'背景词提示':'Words to help you read'}</span>${example.supportWords.map(word=>`<p><strong>${esc(word.text)}</strong> — ${esc(taskHelpers().map(id=>word.meanings[id]).filter(Boolean).join(' / ')||word.meanings.en||'')}</p>`).join('')}</div>`:'';
   const note=example.matchKind==='linked-sense'?(zh?'已关联的用法例句':'Linked usage example'):(zh?'句库原句参考 · 同词形，词义依语境':'Sentence-library reference · meaning depends on context');
   const source=example.sentence.provenance,url=source?.sourceUrl;
   const attribution=typeof url==='string'&&url.startsWith('https://')?` <a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${zh?'原句来源':'Source'}${source.author?' · '+esc(source.author):''}</a>`:'';
-  return heading+`<p class="example-sentence" lang="${esc(state.selectedLanguage)}" dir="${isArabic()?'rtl':'auto'}">${text}</p>${translations}${support}<p class="example-note">${esc(note)}${attribution}</p>${example.audioUrl?`<button type="button" id="play-word-example">▷ ${zh?'播放例句':'Play example'}</button><span id="word-example-audio-status" class="panel-note" role="status"></span>`:''}`;
+  return `<aside id="word-example" class="word-example" aria-labelledby="word-example-heading"><h3 id="word-example-heading">${heading}</h3><p class="example-sentence" lang="${esc(state.selectedLanguage)}" dir="${isArabic()?'rtl':'auto'}">${text}</p>${translations}${support}<p class="example-note">${esc(note)}${attribution}</p>${example.audioUrl?`<button type="button" id="play-word-example">▷ ${zh?'播放例句':'Play example'}</button><span id="word-example-audio-status" class="panel-note" role="status"></span>`:''}</aside>`;
 }
 async function loadWordExample(){
   if(!revealed||!task()||![1,2].includes(Number(task().practiceStage??task().stage)))return;
@@ -225,7 +224,7 @@ async function loadWordExample(){
   try{const result=await request(`/api/word-example?${new URLSearchParams({sessionId:session.sessionId,taskId:task().id})}`);
     if(key!==itemKey()||!revealed)return;exampleState={key,status:'ready',example:result.example};
   }catch{if(key!==itemKey()||!revealed)return;exampleState={key,status:'error'};}
-  renderExampleMarkup($('#word-example'),wordExampleMarkup());
+  renderExampleMarkup($('#practice .word-answer-support')||$('#practice .word-answer-layout'),wordExampleMarkup());
 }
 async function playWordExample(){
   deviceSpeech.stop();
@@ -359,7 +358,7 @@ function renderPractice() {
   }
   if (revealed && stage <= 2) {
     center += mnemonicMarkup(item,state.selectedLanguage,uiLanguage);
-    const example = `<aside id="word-example" class="word-example" aria-label="${esc(uiLanguage==='zh'?'这个词怎么用':'Word usage example')}">${wordExampleMarkup()}</aside>`;
+    const example = wordExampleMarkup();
     answer = grammar
       ? `<div class="word-answer-layout with-grammar"><div class="word-answer-support">${answer}${example}</div><div id="practice-grammar" class="practice-grammar">${grammar}</div></div>`
       : `<div class="word-answer-layout">${answer}${example}</div>`;
