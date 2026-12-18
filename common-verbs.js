@@ -23,7 +23,7 @@ export function commonForms(lang,lemma){
   if(lang==='en'&&lemma==='lie') values=['lay / lied','lain / lied'];
   if(lang==='ja'&&japanese[lemma]) values=['ます','ました'].map(s=>japanese[lemma]+s);
   if(lang==='ko'){
-    const polite=korean[lemma]??(lemma.endsWith('하다')?lemma.slice(0,-2)+'해요':null);
+    const polite=korean[lemma]??(lemma==='보여주다'?'보여줘요':lemma.endsWith('하다')?lemma.slice(0,-2)+'해요':null);
     if(lemma==='이다')values=['이에요 / 예요','이었어요 / 였어요'];
     else if(polite)values=[polite,polite.slice(0,-2)+String.fromCharCode(polite.charCodeAt(polite.length-2)+20)+'어요'];
   }
