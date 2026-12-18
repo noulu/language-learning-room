@@ -1,4 +1,5 @@
 import { escapeHTML as esc } from './core.js';
+import { commonForms } from './common-verbs.js';
 import { verbReferenceData, verbReferenceTables } from './verb-reference-data.js';
 
 function normalize(text, language) {
@@ -10,6 +11,7 @@ function normalize(text, language) {
 
 const words = value => value.split(' ');
 const title = {
+  common: ['常用形式', 'Common forms', 'form'],
   present: ['现在时', 'Present', 'present'],
   past: ['过去时', 'Past', 'past'],
   preterite: ['直陈式 · 简单过去时', 'Indicative · simple past', 'past'],
@@ -209,7 +211,7 @@ function indonesianTables(lemma) {
 
 const providers = { es: spanishTables, fr: frenchTables, ru: russianTables, en: englishTables, ar: arabicTables,
   ja: japaneseTables, ko: koreanTables, hi: hindiTables, id: indonesianTables };
-const previewKeys = { es: ['present', 'preterite', 'imperfect'], fr: ['present', 'imperfect', 'compound'], ko: ['koPolite', 'koPast'] };
+const previewKeys = { es: ['present', 'preterite', 'imperfect'], fr: ['present', 'imperfect', 'compound'], ko: ['koPolite', 'koPast', 'common'] };
 const aliases = { hi: { 'है': 'होना', 'हैं': 'होना' }, ko: { '해라': '하다' } };
 
 const enFixed = {
@@ -298,6 +300,10 @@ export function verbTables(entry, language) {
   const lemma = aliases[language]?.[sourceLemma] ?? sourceLemma;
   if (!display || !lemma) return [];
   let tables = [...fixedTables(display, language), ...provider(lemma)];
+  if (!tables.length && entry.pos === 'verb' && display === lemma) {
+    const forms = commonForms(language, lemma);
+    if (forms) tables = [panel(['es','fr'].includes(language)?'present':'common', forms[0], forms[1], forms[1])];
+  }
   if (language === 'ja' && display === '説明' && lemma === '説明') tables = [
     affixes('jaPolite', polarity, words('ます ません'), '説明し', 1), affixes('jaPast', polarity, words('ました ませんでした'), '説明し', 1),
   ];
