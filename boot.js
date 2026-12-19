@@ -13,6 +13,24 @@ const status=downloadSection.querySelector('#install-status'),progress=downloadS
 let registration,engine,cache,release,documentPack,manager,storageTools;
 export function saveFile(blob,name){const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;link.download=name;document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);}
 const message=text=>{status.textContent=text;};
+let preparing;
+function prepareCourseUpdate(){
+  if(preparing)return preparing;
+  preparing=(async()=>{
+    if(registration.waiting)return true;
+    if(!registration.installing)await registration.update();
+    if(registration.waiting)return true;
+    const worker=registration.installing;
+    if(!worker)return false;
+    return new Promise(resolve=>{
+      const finish=()=>{clearTimeout(timer);worker.removeEventListener('statechange',check);resolve(Boolean(registration.waiting));};
+      const timer=setTimeout(finish,180000);
+      function check(){if(registration.waiting||['installed','activated','redundant'].includes(worker.state))finish();}
+      worker.addEventListener('statechange',check);check();
+    });
+  })().catch(()=>false).finally(()=>{preparing=null;});
+  return preparing;
+}
 function controls(syncConfig) {
   const controls=document.createElement('section');controls.className='offline-controls';controls.innerHTML='<div><strong>手机与电脑同步</strong><p id="sync-status" role="status">检查同步状态…</p></div><form id="sync-login"><label>邮箱 <input id="sync-email" type="email" autocomplete="username" required></label><label>密码 <input id="sync-password" type="password" autocomplete="current-password" required></label><button type="submit">登录并同步</button></form><button type="button" id="sync-now">立即同步</button><button type="button" id="sync-signout">退出同步账号</button><div id="sync-conflict" hidden><p>选定的版本会在同账号的设备上继续使用，替换前的存档会自动备份。</p><button type="button" id="choose-cloud">使用云端版本</button><button type="button" id="choose-local">使用本机版本</button><button type="button" id="backup-local-conflict">备份本机版本</button><button type="button" id="backup-cloud-conflict">备份云端版本</button></div><button type="button" id="export-before-cloud" hidden>导出替换前的本机进度</button><button type="button" id="export-replaced-cloud" hidden>导出替换前的云档</button><button type="button" id="export-backup">导出九语备份</button><button type="button" id="import-backup">导入九语备份</button><input id="backup-file" type="file" accept="application/json,.json" hidden><span id="backup-status" role="status"></span><small>登录同一账号后，手机和电脑都可以继续练习。离线进度先存在本机，联网后自动同步。</small>';
   document.querySelector('#settings-dialog .panel-heading').after(controls);
@@ -141,6 +159,17 @@ function controls(syncConfig) {
     return latest.version===release.version?(en?'Content and website are up to date.':'内容和网站已是最新版。'):(en?'A new release is preparing. Use Update website when it appears; your progress is preserved.':'发现新版，正在准备。更新按钮出现后点击启用；学习进度保留。');
   };
   const notify=()=>{update.hidden=topUpdate.hidden=!registration.waiting;},watch=()=>{registration.installing?.addEventListener('statechange',notify);notify();};watch();registration.addEventListener('updatefound',watch);
+  // Never reload an active practice session behind the learner's back.
+  window.addEventListener('course-update-required',async()=>{
+    update.hidden=topUpdate.hidden=false;
+    update.disabled=topUpdate.disabled=true;
+    update.textContent=topUpdate.textContent='正在准备新版…';
+    const ready=await prepareCourseUpdate();
+    update.disabled=topUpdate.disabled=false;
+    update.textContent='有更新 · 安装新版';topUpdate.textContent='有新版 · 更新网站';
+    notify();
+    if(!ready&&!registration.waiting)feedback.textContent='暂时无法准备新版，请保存草稿后刷新网页。无需清除网站数据。';
+  });
   update.onclick=topUpdate.onclick=action(async()=>{if(!registration.waiting)return;if(storageTools?.busy||window.travelCanReload?.()===false){feedback.textContent='请先结束当前操作或存储管理，再更新网站。';return;}await manager.run(async()=>{navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});registration.waiting.postMessage('activate-update');});});
   manager.start();
   if(choiceReceipt&&manager.auth){quickSync.hidden=false;showStatus(choiceReceipt);}
@@ -169,6 +198,19 @@ async function initialize() {
     const response=await nativeFetch(new URL('release.json',base));if(!response.ok)throw new Error('学习包暂时无法加载。');release=await response.json();cache=await caches.open(CACHE_PREFIX+release.version);
     const courseResponse=await cache.match(new URL('course.json',base));if(!courseResponse)throw new Error('应用更新尚未完成，请刷新重试。');documentPack=await courseResponse.json();
     const ready=await cache.match(new URL('offline-ready',base));message(ready&&(await ready.text())===release.version?'上次完整离线校验已通过；可检查实际保存内容。':`当前直接在线学习。完整离线音频约 ${(release.audio.reduce((total,row)=>total+row.bytes,0)/1024/1024).toFixed(0)} MB，教材另占空间；不下载也能使用。`);await launch();
-  }catch(error){panel.querySelector('#boot-status').textContent=error.message;panel.querySelector('#retry-load').hidden=false;panel.querySelector('#retry-load').onclick=()=>location.reload();}
+  }catch(error){
+    const status=panel.querySelector('#boot-status');
+    if(error.code==='course_update_required'){
+      // No practice UI has opened yet. Activate only a fully installed worker.
+      status.textContent='教材已更新，正在准备新版。学习进度已保留。';
+      if(await prepareCourseUpdate()&&registration.waiting){
+        navigator.serviceWorker.addEventListener('controllerchange',()=>location.reload(),{once:true});
+        registration.waiting.postMessage('activate-update');
+        return;
+      }
+      status.textContent='新版尚未准备好，请联网后重新打开。无需清除网站数据。';
+    }else status.textContent=error.message;
+    panel.querySelector('#retry-load').hidden=false;panel.querySelector('#retry-load').onclick=()=>location.reload();
+  }
 }
 void initialize();

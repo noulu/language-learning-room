@@ -16,9 +16,40 @@ export async function publicAsset(cacheName,base,asset,{save=true,required=false
     // Bypass a corrupt response in an older service worker's public cache.
     const network=new URL(url);network.searchParams.set('verified',asset.sha256);
     const timeout=AbortSignal.timeout(60000),requestSignal=signal?(AbortSignal.any?AbortSignal.any([signal,timeout]):signal):timeout;
-    let response;try{response=await fetcher(network,{cache:'no-store',credentials:'omit',signal:requestSignal});}catch{if(signal?.aborted)throw new DOMException('Audio request cancelled','AbortError');throw new Error('暂时无法加载这项内容，请联网重试；学习进度仍在本机。');}
-    if(!response.ok)throw new Error('这项内容暂时无法加载，请稍后重试。');
-    bytes=await valid(response);if(!bytes)throw new Error('内容校验失败，未使用该文件，请重试。');onNetwork(asset);
+    const request={cache:'no-store',credentials:'omit',signal:requestSignal};
+    const language=/^languages\/[a-z]{2}\.json$/.test(asset.path);
+    for(let attempt=0;attempt<2;attempt++){
+      if(attempt)network.searchParams.set('retry',String(Date.now()));
+      let response;
+      try{
+        response=await fetcher(network,request);
+        if(response.ok)bytes=await valid(response);
+      }catch{
+        if(signal?.aborted)throw new DOMException('Audio request cancelled','AbortError');
+        if(!attempt&&language&&!requestSignal.aborted)continue;
+        throw new Error('暂时无法加载这项内容，请联网重试；学习进度仍在本机。');
+      }
+      if(!response.ok)throw new Error('这项内容暂时无法加载，请稍后重试。');
+      if(bytes)break;
+      if(!attempt&&language){
+        // A running tab can still have the previous manifest after a deployment.
+        // A newer digest is a signal to update the app, never permission to mix packs.
+        let latest;
+        try{
+          const manifest=await fetcher(new URL('release.json?update-check='+Date.now(),base),request);
+          if(manifest.ok)latest=await manifest.json();
+        }catch{if(signal?.aborted)throw new DOMException('Request cancelled','AbortError');}
+        const current=latest?.shell?.find(row=>row.path===asset.path);
+        if(current&&current.sha256!==asset.sha256&&/^[a-f0-9]{20}$/.test(latest.version)&&cacheName!=='language-room-multi-'+latest.version){
+          const error=new Error('教材已更新，请点击「有新版 · 更新网站」后重新进入。学习进度已保留。');
+          error.code='course_update_required';
+          globalThis.dispatchEvent?.(new Event('course-update-required'));
+          throw error;
+        }
+      }
+    }
+    if(!bytes)throw new Error(language?'教材重新下载后仍未通过校验，请刷新页面再试。学习进度已保留。':'内容校验失败，未使用该文件，请重试。');
+    onNetwork(asset);
   }
   const response=new Response(bytes,{headers:{'Content-Type':asset.type||'application/json'}});
   if(isAudio(asset))remember(key,bytes);
